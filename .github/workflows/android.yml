@@ -30,11 +30,28 @@ jobs:
           mkdir -p project
           unzip -q "$ZIP_FILE" -d project
           SETTINGS_FILE="$(find project -type f -name settings.gradle -print -quit)"
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "لم يتم العثور على ملف إعدادات البناء"
-            exit 1
-          fi
+          test -n "$SETTINGS_FILE"
           ROOT_DIR="$(dirname "$SETTINGS_FILE")"
+          python3 - "$ROOT_DIR/app/build.gradle" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p).read()
+          marker = "    compileSdk 35"
+          addition = """
+          
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          """
+          if "kotlinOptions" not in s:
+              s = s.replace(marker, marker + addition, 1)
+          open(p, "w").write(s)
+          PY
           gradle -p "$ROOT_DIR" --no-daemon assembleDebug
 
       - name: Save APK
